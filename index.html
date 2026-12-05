@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>멋진헛간 무언극 큐</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 최소한 — 흑백, 본고딕 Regular 한 가지
+   IDEA: 큐시트 한 장
+   PICTURE: 얇은 파형 한 줄과 재생 위치
+   COLOUR+TYPE: 흰 바탕 검정 글자, 회색 보조 / Noto Sans KR(본고딕) 400, 크기 13·16·20·40
+   LAYOUT: 지금 재생 → 큐 목록 → 컨트롤, 한 단 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#eee);--mute:light-dark(#888,#777);--line:light-dark(#e6e6e6,#2a2a2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Noto Sans KR","Source Han Sans KR","본고딕",sans-serif;overflow-x:clip}
+main{max-width:880px;margin:0 auto;padding:28px max(4vw,16px) 40px}
+button,input{font:inherit;color:inherit;font-weight:400}
+button:focus-visible,input:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+.s{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.now{margin:40px 0 16px}
+#nowName{font-size:40px;line-height:1.1;margin:0;font-weight:400}
+#nowMeta{margin-top:6px;font-variant-numeric:tabular-nums}
+.fig{position:relative;height:56px;margin-bottom:40px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+</style>
+<div class="top"><span>멋진헛간 — 무언극 큐</span><span class="s" id="status">불러오는 중</span></div>
+<div class="now">
+  <h1 id="nowName">대기</h1>
+  <div class="s" id="nowMeta">장면을 누르면 페이드인으로 시작합니다</div>
+</div>
+<div class="fig"><canvas id="wave" aria-label="곡 전체 파형과 재생 위치"></canvas></div>
+
+<style>
+.cues{border-top:1px solid var(--line)}
+.cue{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:0 16px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:18px 12px;cursor:pointer}
+.cue .n{color:var(--mute)}
+.cue .nm{font-size:20px;line-height:1.3}
+.cue .t{grid-column:2/4}
+.cue .d{grid-column:2/4;margin-top:2px}
+.cue .tm{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cue.on{background:var(--ink);color:var(--bg)}
+.cue.on .n,.cue.on .tm,.cue.on .s{color:var(--bg);opacity:.6}
+.cue:disabled{opacity:.4;cursor:wait}
+</style>
+<div class="cues" id="cues"></div>
+
+<style>
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:32px}
+.btn{flex:1 1 140px;min-height:52px;background:none;border:1px solid var(--ink);cursor:pointer;padding:8px 14px}
+.btn.p,.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pick{margin-top:16px}
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 32px;margin-top:24px}
+.sl label{display:flex;justify-content:space-between}
+input[type=range]{width:100%;height:28px;accent-color:var(--ink)}
+.foot{margin-top:32px;display:grid;gap:4px}
+</style>
+<div class="ctrl">
+  <button class="btn" id="holdBtn" aria-pressed="false">파트 반복 꺼짐</button>
+  <button class="btn p" id="nextBtn">다음 파트</button>
+  <button class="btn" id="stopBtn">페이드아웃</button>
+  <button class="btn" id="killBtn">즉시 정지</button>
+</div>
+<div class="pick s" id="pick" hidden><label>음원 파일을 찾지 못했습니다. 직접 선택하세요 <input type="file" id="file" accept="audio/*"></label></div>
+<div class="sl">
+  <div><label class="s" for="fade">전환 페이드 <output id="fadeOut"></output></label><input id="fade" type="range" min="0.5" max="8" step="0.5" value="3"></div>
+  <div><label class="s" for="vol">볼륨 <output id="volOut"></output></label><input id="vol" type="range" min="0" max="1" step="0.01" value="1"></div>
+</div>
+<div class="foot s">
+  <span>기본은 곡을 처음부터 끝까지 그대로 틉니다. 파트는 곡 순서대로 이어져 있고, 재생 위치에 따라 지금 파트가 자동으로 표시됩니다.</span>
+  <span>파트 반복을 켜면 지금 파트를 끝까지 한 번 튼 뒤 그 파트 안의 반복 구간을 계속 돕니다. 다시 끄면 그 자리에서 곡 흐름대로 이어집니다.</span>
+  <span>파트를 누르거나 다음 파트를 누르면 페이드로 바로 넘어갑니다. 재생 중인 파트를 다시 눌러도 처음으로 돌아가지 않습니다.</span>
+  <span>단축키 1–6 파트 · → 다음 파트 · H 파트 반복 · Space 페이드아웃 · Esc 즉시 정지. 아이폰은 무음 스위치를 꺼 주세요.</span>
+</div>
+
+</main>
+<script src="player.js"></script>
+</body>
+</html>
